@@ -56,7 +56,7 @@ function jsonRequest(body) {
   }
 }
 
-function speak(text) {
+function speak(text, onStatusChange) {
   if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') {
     return 'Spoken responses are unavailable in this browser. The answer is still shown on screen.'
   }
@@ -64,6 +64,9 @@ function speak(text) {
     window.speechSynthesis.cancel()
     const utterance = new window.SpeechSynthesisUtterance(text)
     utterance.rate = 0.95
+    utterance.onstart = () => onStatusChange('SPEAKING')
+    utterance.onend = () => onStatusChange('STANDBY')
+    utterance.onerror = () => onStatusChange('STANDBY')
     window.speechSynthesis.speak(utterance)
     return ''
   } catch (error) {
@@ -125,6 +128,7 @@ export default function useJarvisController() {
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [speechEnabled, setSpeechEnabled] = useState(true)
+  const [speechStatus, setSpeechStatus] = useState('STANDBY')
   const [cameraStatus, setCameraStatus] = useState('Camera is off. Start capture only when you are ready.')
   const [cameraStream, setCameraStream] = useState(null)
   const [visionResult, setVisionResult] = useState('')
@@ -151,6 +155,7 @@ export default function useJarvisController() {
   const locationWatchRef = useRef(null)
   const orientationHandlerRef = useRef(null)
   const recorderRef = useRef(null)
+  const requestControllerRef = useRef(null)
   const audioStreamRef = useRef(null)
   const audioChunksRef = useRef([])
   const discardAudioRef = useRef(false)
@@ -264,6 +269,7 @@ export default function useJarvisController() {
       stopVoice(true)
       stopLocation()
       stopCompass()
+      requestControllerRef.current?.abort()
       window.speechSynthesis?.cancel()
     }
   }, [stopCamera, stopCompass, stopLocation, stopVoice])
@@ -387,29 +393,46 @@ export default function useJarvisController() {
     setMessages(conversation)
     setDraft('')
     setSending(true)
+    const controller = new AbortController()
+    requestControllerRef.current = controller
     setAnnouncement('Sending your question to the secure JARVIS backend…')
     try {
-      const data = await requestApi('/api/chat', jsonRequest({
-        messages: conversation.slice(-16).map(({ role, content: messageContent }) => ({
-          role,
-          content: messageContent,
-        })),
-      }))
+      const data = await requestApi('/api/chat', {
+        ...jsonRequest({
+          messages: conversation.slice(-16).map(({ role, content: messageContent }) => ({
+            role,
+            content: messageContent,
+          })),
+        }),
+        signal: controller.signal,
+      })
       if (typeof data.answer !== 'string' || !data.answer.trim()) {
         throw new Error('The assistant returned an empty answer.')
       }
       setMessages((current) => [...current, { role: 'assistant', content: data.answer }].slice(-HISTORY_LIMIT))
       setAnnouncement('JARVIS response received.')
       if (speechEnabled) {
-        const speechError = speak(data.answer)
+        const speechError = speak(data.answer, setSpeechStatus)
         if (speechError) setAnnouncement(speechError)
       }
     } catch (error) {
-      setAnnouncement(`Assistant request failed: ${error.message}`)
+      setAnnouncement(error.name === 'AbortError'
+        ? 'Request cancelled.'
+        : `Assistant request failed: ${error.message}`)
     } finally {
+      if (requestControllerRef.current === controller) requestControllerRef.current = null
       setSending(false)
     }
   }, [messages, sending, speechEnabled])
+
+  const stopAssistant = useCallback(() => {
+    requestControllerRef.current?.abort()
+    requestControllerRef.current = null
+    stopVoice(true)
+    window.speechSynthesis?.cancel()
+    setSpeechStatus('STANDBY')
+    setAnnouncement('JARVIS audio and active request stopped.')
+  }, [stopVoice])
 
   const startCamera = async () => {
     if (!window.isSecureContext) {
@@ -735,6 +758,8 @@ export default function useJarvisController() {
     startVoiceInput,
     speechEnabled,
     setSpeechEnabled,
+    speechStatus,
+    stopAssistant,
     voiceStatus,
     cameraStream,
     videoRef,

@@ -13,13 +13,29 @@ export default function AssistantPage({
   startVoiceInput,
   speechEnabled,
   setSpeechEnabled,
+  speechStatus,
+  stopAssistant,
   voiceStatus,
 }) {
+  const orbState = sending
+    ? 'thinking'
+    : voiceStatus.startsWith('Recording')
+      ? 'listening'
+      : speechStatus === 'SPEAKING'
+        ? 'speaking'
+        : 'standby'
+
   return (
     <div className="page-shell">
       <ScrollView insetForHeader ariaLabel="JARVIS AI conversation">
         <section className="page-content">
         <Text as="h1" style={TextStyle.HEADING1} color={TextColor.ACCENT}>J.A.R.V.I.S.</Text>
+        <div className={`jarvis-orb ${orbState}`} aria-hidden="true">
+          <span />
+        </div>
+        <div className="assistant-phase" role="status" aria-live="polite">
+          <Text as="p" style={TextStyle.LABEL} color={TextColor.ACCENT}>{orbState.toUpperCase()}</Text>
+        </div>
         <Text color={TextColor.SECONDARY}>Secure AI conversation · local conversation history</Text>
         <div className="status-callout" role="status" aria-live="polite">
           <Text>{announcement}</Text>
@@ -61,6 +77,7 @@ export default function AssistantPage({
             title={speechEnabled ? 'Mute spoken responses' : 'Speak responses'}
             onClick={() => setSpeechEnabled((enabled) => !enabled)}
           />
+          <Button title="Stop JARVIS" onClick={stopAssistant} />
         </ButtonRail>
       </div>
     </div>

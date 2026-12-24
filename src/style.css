@@ -53,6 +53,64 @@ body,
   gap: var(--uit-spacing-large);
 }
 
+.jarvis-orb {
+  position: relative;
+  display: grid;
+  inline-size: 132px;
+  aspect-ratio: 1;
+  place-items: center;
+  justify-self: center;
+  border: 2px dashed #00e5ff;
+  border-radius: 50%;
+  box-shadow: 0 0 24px rgb(0 217 255 / 30%), inset 0 0 20px rgb(0 217 255 / 12%);
+  animation: jarvis-orb-rotate 18s linear infinite;
+}
+
+.jarvis-orb::before,
+.jarvis-orb span {
+  position: absolute;
+  inline-size: 68%;
+  aspect-ratio: 1;
+  border: 1px solid #00d9ff;
+  border-radius: 50%;
+  content: "";
+}
+
+.jarvis-orb span {
+  inline-size: 42%;
+  border-style: dotted;
+  box-shadow: 0 0 18px rgb(0 217 255 / 40%);
+}
+
+.jarvis-orb.thinking,
+.jarvis-orb.listening,
+.jarvis-orb.speaking {
+  border-style: solid;
+  box-shadow: 0 0 32px rgb(0 217 255 / 50%), inset 0 0 24px rgb(0 217 255 / 20%);
+}
+
+.jarvis-orb.listening span {
+  inline-size: 55%;
+}
+
+.jarvis-orb.speaking::before {
+  inline-size: 76%;
+}
+
+.assistant-phase {
+  justify-self: center;
+  text-align: center;
+  letter-spacing: 0.18em;
+}
+
+@keyframes jarvis-orb-rotate {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jarvis-orb { animation: none; }
+}
+
 .message {
   display: grid;
   min-inline-size: 0;

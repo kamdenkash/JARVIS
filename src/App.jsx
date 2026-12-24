@@ -42,6 +42,8 @@ export default function App() {
             startVoiceInput={jarvis.startVoiceInput}
             speechEnabled={jarvis.speechEnabled}
             setSpeechEnabled={jarvis.setSpeechEnabled}
+            speechStatus={jarvis.speechStatus}
+            stopAssistant={jarvis.stopAssistant}
             voiceStatus={jarvis.voiceStatus}
           />
           <VisionPage
