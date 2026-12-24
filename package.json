@@ -6,9 +6,20 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "test": "node --test",
+    "typecheck": "tsc --noEmit",
     "preview": "vite preview"
   },
   "devDependencies": {
+    "playwright": "1.66.1",
+    "sharp": "0.35.6",
+    "typescript": "5.9.3",
     "vite": "^8.4.5"
+  },
+  "dependencies": {
+    "@wearables-ui-toolkit/icons": "131.50.0",
+    "@wearables-ui-toolkit/mrbd": "131.50.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

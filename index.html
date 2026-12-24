@@ -2,81 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#000000">
-    <title>JARVIS HUD 0.3</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='42' fill='%23002533' stroke='%2300d9ff' stroke-width='6'/%3E%3C/svg%3E">
-    <link rel="stylesheet" href="./src/style.css">
+    <meta name="description" content="JARVIS AI, vision, and live navigation for Meta Ray-Ban Display glasses.">
+    <meta name="mrbd-web-app-capable" content="yes">
+    <title>JARVIS for Meta Ray-Ban Display</title>
+    <link rel="icon" type="image/png" href="./favicon.png">
   </head>
   <body>
-    <main class="hud" aria-label="JARVIS wearable web interface">
-      <header class="topbar">
-        <span class="brand">J.A.R.V.I.S.</span>
-        <span class="online" id="system-status">● WEB APP READY</span>
-      </header>
-
-      <div class="line" aria-hidden="true"></div>
-      <div class="date" id="date"></div>
-
-      <section class="core" aria-label="JARVIS system status">
-        <div class="ring ring1" aria-hidden="true"></div>
-        <div class="ring ring2" aria-hidden="true"></div>
-        <div class="ring ring3" aria-hidden="true"></div>
-        <div class="center">
-          <h1 id="title">JARVIS</h1>
-          <p id="subtitle">SYSTEM READY</p>
-        </div>
-      </section>
-
-      <section class="panels" aria-label="Live status">
-        <div class="panel">
-          <div class="label">LOCAL TIME</div>
-          <div class="value" id="clock">--:--:--</div>
-        </div>
-        <div class="panel">
-          <div class="label">ACTIVE MODE</div>
-          <div class="value" id="mode">HOME</div>
-        </div>
-        <div class="panel">
-          <div class="label">LOCATION</div>
-          <div class="value compact" id="location-status">NOT REQUESTED</div>
-        </div>
-        <div class="panel">
-          <div class="label">COMPASS</div>
-          <div class="value compact" id="compass-status">NOT REQUESTED</div>
-        </div>
-      </section>
-
-      <section class="capabilities" aria-label="Media permission status">
-        <div class="capability">
-          <span class="label">CAMERA ACCESS</span>
-          <span class="capability-value" id="camera-status">CHECK ON REQUEST</span>
-        </div>
-        <div class="capability">
-          <span class="label">MICROPHONE ACCESS</span>
-          <span class="capability-value" id="microphone-status">CHECK ON REQUEST</span>
-        </div>
-      </section>
-
-      <p class="feedback" id="feedback" role="status" aria-live="polite">
-        Arrow keys navigate; Enter selects. Device access starts only when requested.
-      </p>
-
-      <nav class="controls" aria-label="Neural Band controls">
-        <div class="control-row" role="group" aria-label="JARVIS modes">
-          <button id="home-button" type="button" data-row="0" data-col="0" aria-pressed="true">HOME</button>
-          <button type="button" data-mode="SCAN" data-row="0" data-col="1" aria-pressed="false">SCAN</button>
-          <button type="button" data-mode="NAV" data-row="0" data-col="2" aria-pressed="false">NAV</button>
-          <button type="button" data-mode="INFO" data-row="0" data-col="3" aria-pressed="false">INFO</button>
-        </div>
-        <div class="control-row" role="group" aria-label="Device capabilities">
-          <button id="locate-button" type="button" data-action="locate" data-row="1" data-col="0">LOCATE</button>
-          <button id="compass-button" type="button" data-action="compass" data-row="1" data-col="1">COMPASS</button>
-          <button id="camera-button" type="button" data-action="camera" data-row="1" data-col="2">CAMERA</button>
-          <button id="microphone-button" type="button" data-action="microphone" data-row="1" data-col="3">MIC</button>
-        </div>
-      </nav>
-    </main>
-    <script type="module" src="./src/main.js"></script>
+    <div id="root"></div>
+    <script type="module" src="./src/main.jsx"></script>
   </body>
 </html>
