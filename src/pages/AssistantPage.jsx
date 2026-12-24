@@ -1,8 +1,7 @@
-import { Button, ButtonRail, InputTextView, ScrollView, TextColor, TextStyle } from '@wearables-ui-toolkit/mrbd'
+import { Button, ButtonRail, InputTextView, TextColor } from '@wearables-ui-toolkit/mrbd'
 import Text from '../components/Text.jsx'
 
 export default function AssistantPage({
-  messages,
   announcement,
   draft,
   setDraft,
@@ -13,73 +12,61 @@ export default function AssistantPage({
   startVoiceInput,
   speechEnabled,
   setSpeechEnabled,
-  speechStatus,
   stopAssistant,
+  testSpeechPlayback,
   voiceStatus,
+  researchStatus,
+  researchSources,
+  runResearch,
+  reminderStatus,
+  setReminder,
 }) {
-  const orbState = sending
-    ? 'thinking'
-    : voiceStatus.startsWith('Recording')
-      ? 'listening'
-      : speechStatus === 'SPEAKING'
-        ? 'speaking'
-        : 'standby'
-
   return (
-    <div className="page-shell">
-      <ScrollView insetForHeader ariaLabel="JARVIS AI conversation">
-        <section className="page-content">
-        <Text as="h1" style={TextStyle.HEADING1} color={TextColor.ACCENT}>J.A.R.V.I.S.</Text>
-        <div className={`jarvis-orb ${orbState}`} aria-hidden="true">
-          <span />
+    <section className="assistant-mode" aria-label="JARVIS voice and AI controls">
+      <div className="assistant-live-info" role="status" aria-live="polite">
+        <Text color={TextColor.SECONDARY}>{announcement}</Text>
+        <Text color={TextColor.SECONDARY}>{voiceStatus}</Text>
+        <Text color={TextColor.SECONDARY}>{researchStatus}</Text>
+        <Text color={TextColor.SECONDARY}>{reminderStatus}</Text>
+      </div>
+      {researchSources.length > 0 && (
+        <div className="research-sources" aria-label="Web research sources">
+          <Text color={TextColor.ACCENT}>SOURCES</Text>
+          {researchSources.map((source) => (
+            <div key={source.url}>
+              <Text color={TextColor.SECONDARY}>{source.title} · {source.url}</Text>
+            </div>
+          ))}
         </div>
-        <div className="assistant-phase" role="status" aria-live="polite">
-          <Text as="p" style={TextStyle.LABEL} color={TextColor.ACCENT}>{orbState.toUpperCase()}</Text>
-        </div>
-        <Text color={TextColor.SECONDARY}>Secure AI conversation · local conversation history</Text>
-        <div className="status-callout" role="status" aria-live="polite">
-          <Text>{announcement}</Text>
-        </div>
-        <div className="message-list" aria-label="Conversation history">
-          {messages.length === 0
-            ? <Text color={TextColor.SECONDARY}>Ask a question to begin. Previous conversations are saved only in this browser.</Text>
-            : messages.map((message, index) => (
-                <div className={`message ${message.role}`} key={`${index}-${message.role}`}>
-                  <Text style={TextStyle.LABEL} color={TextColor.SECONDARY} as="h2">
-                    {message.role === 'user' ? 'YOU' : 'JARVIS'}
-                  </Text>
-                  <Text>{message.content}</Text>
-                </div>
-              ))}
-        </div>
-          <Text color={TextColor.SECONDARY}>{voiceStatus}</Text>
-          <Text color={TextColor.SECONDARY}>Prompts and voice recordings go to OpenAI through the secure backend.</Text>
-          <Text color={TextColor.SECONDARY}>History stays in this browser. Provider retention follows your API account policy.</Text>
-        </section>
-      </ScrollView>
-      <div className="action-dock">
-          <InputTextView
-            text={draft}
-            hint="Ask JARVIS"
-            actionLabel={sending ? 'Sending' : 'Send'}
-            onTextChange={setDraft}
-            onSend={sendMessage}
-            showLoader={sending}
-            loadingLabel="JARVIS is responding"
-            inputProps={{ 'aria-label': 'Message for JARVIS', maxLength: 4000 }}
-          />
+      )}
+      <div className="assistant-dock">
+        <InputTextView
+          text={draft}
+          hint="Ask JARVIS or describe a reminder"
+          actionLabel={sending ? 'Working' : 'Ask'}
+          onTextChange={setDraft}
+          onSend={sendMessage}
+          showLoader={sending}
+          loadingLabel="JARVIS is working"
+          inputProps={{ 'aria-label': 'Message for JARVIS', maxLength: 4000 }}
+        />
         <ButtonRail>
           <Button
             title={recorderRef.current?.state === 'recording' ? 'Stop voice input' : 'Start voice input'}
             onClick={() => recorderRef.current?.state === 'recording' ? stopVoice(false) : void startVoiceInput()}
           />
+          <Button title="Stop JARVIS" onClick={stopAssistant} />
+          <Button title="Test generated audio" onClick={testSpeechPlayback} />
+        </ButtonRail>
+        <ButtonRail>
           <Button
-            title={speechEnabled ? 'Mute spoken responses' : 'Speak responses'}
+            title={speechEnabled ? 'Mute responses' : 'Speak responses'}
             onClick={() => setSpeechEnabled((enabled) => !enabled)}
           />
-          <Button title="Stop JARVIS" onClick={stopAssistant} />
+          <Button title="Research web" onClick={() => void runResearch(draft)} disabled={sending} />
+          <Button title="Set reminder" onClick={() => void setReminder(draft)} />
         </ButtonRail>
       </div>
-    </div>
+    </section>
   )
 }

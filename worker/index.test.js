@@ -34,7 +34,12 @@ test('health reports configuration without returning provider credentials', asyn
   const response = await invoke('/api/health')
   const body = await response.json()
   assert.equal(response.status, 200)
-  assert.deepEqual(body, { aiConfigured: true, mapsConfigured: true })
+  assert.deepEqual(body, {
+    aiConfigured: true,
+    mapsConfigured: true,
+    speechConfigured: true,
+    researchConfigured: true,
+  })
   assert.equal(JSON.stringify(body).includes('test-openai-key'), false)
   assert.equal(response.headers.get('Access-Control-Allow-Origin'), ORIGIN)
 })
@@ -61,6 +66,72 @@ test('chat proxies validated conversation history to OpenAI without exposing its
       body: { messages: [{ role: 'user', content: 'What time is it?' }] },
     })
     assert.deepEqual(await response.json(), { answer: 'Check your device clock.' })
+  })
+})
+
+test('chat instructs JARVIS to speak polished British English without forced honorifics', async () => {
+  await withFetch(async (_url, options) => {
+    const systemPrompt = JSON.parse(options.body).messages[0].content
+    assert.match(systemPrompt, /British English/)
+    assert.match(systemPrompt, /only when it sounds natural/)
+    return Response.json({ choices: [{ message: { content: 'Certainly.' } }] })
+  }, async () => {
+    const response = await invoke('/api/chat', {
+      method: 'POST',
+      body: { messages: [{ role: 'user', content: 'Hello.' }] },
+    })
+    assert.equal(response.status, 200)
+  })
+})
+
+test('web research uses OpenAI web search and returns cited sources', async () => {
+  await withFetch(async (url, options) => {
+    assert.equal(String(url), 'https://api.openai.com/v1/responses')
+    const payload = JSON.parse(options.body)
+    assert.deepEqual(payload.tools, [{ type: 'web_search' }])
+    assert.equal(payload.input.at(-1).content, 'What changed today?')
+    return Response.json({
+      output_text: 'A current summary.',
+      output: [{
+        content: [{
+          annotations: [{
+            type: 'url_citation',
+            title: 'Example source',
+            url: 'https://example.com/news',
+          }],
+        }],
+      }],
+    })
+  }, async () => {
+    const response = await invoke('/api/research', {
+      method: 'POST',
+      body: { query: 'What changed today?' },
+    })
+    assert.deepEqual(await response.json(), {
+      answer: 'A current summary.',
+      sources: [{ title: 'Example source', url: 'https://example.com/news' }],
+    })
+  })
+})
+
+test('server speech returns generated audio with the configured voice and CORS headers', async () => {
+  await withFetch(async (url, options) => {
+    assert.equal(String(url), 'https://api.openai.com/v1/audio/speech')
+    const payload = JSON.parse(options.body)
+    assert.equal(payload.voice, 'ash')
+    assert.match(payload.instructions, /British English/)
+    return new Response(new Uint8Array([1, 2, 3]), {
+      headers: { 'Content-Type': 'audio/mpeg' },
+    })
+  }, async () => {
+    const response = await invoke('/api/speech', {
+      method: 'POST',
+      body: { text: 'Good evening, sir.' },
+    })
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('Content-Type'), 'audio/mpeg')
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), ORIGIN)
+    assert.deepEqual([...new Uint8Array(await response.arrayBuffer())], [1, 2, 3])
   })
 })
 

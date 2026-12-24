@@ -75,7 +75,7 @@ async function chat(request, env) {
     messages: [
       {
         role: 'system',
-        content: 'You are JARVIS, a concise, helpful voice assistant for a wearable display. Keep answers brief and suitable for spoken playback. Do not claim to have sensed or done anything unless the app provides that information.',
+        content: 'You are JARVIS, a capable, warm, discreet assistant for a wearable display. Speak in polished British English, keep answers concise for spoken playback, and address the user as sir only when it sounds natural. Do not claim to have sensed, researched, or done anything unless the app provides that information.',
       },
       ...messages,
     ],
@@ -84,6 +84,85 @@ async function chat(request, env) {
   const answer = data.choices?.[0]?.message?.content
   if (typeof answer !== 'string' || !answer.trim()) throw new Error('The AI provider returned no answer.')
   return { answer: answer.trim() }
+}
+
+async function research(request, env) {
+  const body = await readJson(request)
+  if (typeof body.query !== 'string' || !body.query.trim() || body.query.length > 1000) {
+    throw new Error('Provide a research question between 1 and 1000 characters.')
+  }
+  const key = required(env, 'OPENAI_API_KEY')
+  const result = await fetch('https://api.openai.com/v1/responses', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${key}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: env.OPENAI_RESEARCH_MODEL || 'gpt-4.1-mini',
+      tools: [{ type: 'web_search' }],
+      tool_choice: 'auto',
+      input: [
+        {
+          role: 'system',
+          content: 'Research the user’s question using current web sources. Give a concise, factual summary and distinguish sourced facts from uncertainty.',
+        },
+        { role: 'user', content: body.query.trim() },
+      ],
+      max_output_tokens: 500,
+    }),
+  })
+  if (!result.ok) {
+    throw new Error(`OpenAI web research failed (HTTP ${result.status}). Check research model access, web search availability, backend key, and quota.`)
+  }
+  const data = await result.json()
+  const answer = data.output_text || (data.output || [])
+    .flatMap((item) => item.content || [])
+    .filter((item) => item.type === 'output_text')
+    .map((item) => item.text)
+    .join('\n')
+  if (typeof answer !== 'string' || !answer.trim()) throw new Error('Web research returned no answer.')
+  const sources = (data.output || [])
+    .flatMap((item) => item.content || [])
+    .flatMap((item) => item.annotations || [])
+    .filter((item) => item.type === 'url_citation' && typeof item.url === 'string')
+    .map(({ title, url }) => ({ title: title || url, url }))
+    .filter((item, index, all) => all.findIndex((candidate) => candidate.url === item.url) === index)
+    .slice(0, 5)
+  return { answer: answer.trim(), sources }
+}
+
+async function speech(request, env, origin) {
+  const body = await readJson(request)
+  if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > 4000) {
+    throw new Error('Provide text between 1 and 4000 characters for speech.')
+  }
+  const result = await fetch('https://api.openai.com/v1/audio/speech', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${required(env, 'OPENAI_API_KEY')}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: env.OPENAI_TTS_MODEL || 'gpt-4o-mini-tts',
+      voice: env.OPENAI_TTS_VOICE || 'ash',
+      input: body.text.trim(),
+      instructions: 'Speak in a calm, refined British English accent. Sound natural, composed, and clear. Address the listener as sir only when the text does so.',
+      response_format: 'mp3',
+    }),
+  })
+  if (!result.ok) {
+    throw new Error(`OpenAI speech generation failed (HTTP ${result.status}). Check text-to-speech model access, backend key, and quota.`)
+  }
+  const headers = new Headers({
+    'Content-Type': result.headers.get('Content-Type') || 'audio/mpeg',
+    'Cache-Control': 'no-store',
+  })
+  if (origin) {
+    headers.set('Access-Control-Allow-Origin', origin)
+    headers.set('Vary', 'Origin')
+  }
+  return new Response(result.body, { status: 200, headers })
 }
 
 async function vision(request, env) {
@@ -256,13 +335,22 @@ async function handle(request, env) {
   try {
     let data
     if (request.method === 'GET' && url.pathname === '/api/health') {
-      data = { aiConfigured: Boolean(env.OPENAI_API_KEY), mapsConfigured: Boolean(env.GOOGLE_MAPS_API_KEY) }
+      data = {
+        aiConfigured: Boolean(env.OPENAI_API_KEY),
+        mapsConfigured: Boolean(env.GOOGLE_MAPS_API_KEY),
+        speechConfigured: Boolean(env.OPENAI_API_KEY),
+        researchConfigured: Boolean(env.OPENAI_API_KEY),
+      }
     } else if (request.method === 'GET' && url.pathname === '/api/weather') {
       data = await currentWeather(url)
     } else if (request.method !== 'POST') {
       return response({ error: 'Method not allowed.' }, 405, origin)
     } else if (url.pathname === '/api/chat') {
       data = await chat(request, env)
+    } else if (url.pathname === '/api/research') {
+      data = await research(request, env)
+    } else if (url.pathname === '/api/speech') {
+      return await speech(request, env, origin)
     } else if (url.pathname === '/api/vision') {
       data = await vision(request, env)
     } else if (url.pathname === '/api/transcribe') {

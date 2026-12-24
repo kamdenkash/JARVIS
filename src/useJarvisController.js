@@ -56,22 +56,26 @@ function jsonRequest(body) {
   }
 }
 
-function speak(text, onStatusChange) {
-  if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') {
-    return 'Spoken responses are unavailable in this browser. The answer is still shown on screen.'
-  }
+async function requestAudio(text, signal) {
+  let response
   try {
-    window.speechSynthesis.cancel()
-    const utterance = new window.SpeechSynthesisUtterance(text)
-    utterance.rate = 0.95
-    utterance.onstart = () => onStatusChange('SPEAKING')
-    utterance.onend = () => onStatusChange('STANDBY')
-    utterance.onerror = () => onStatusChange('STANDBY')
-    window.speechSynthesis.speak(utterance)
-    return ''
+    response = await fetch(apiUrl('/api/speech'), {
+      ...jsonRequest({ text }),
+      signal,
+    })
   } catch (error) {
-    return `Speech could not be started: ${error.message || 'browser error'}. The answer is shown on screen.`
+    if (error.name === 'AbortError') throw error
+    throw new Error(`Could not reach the JARVIS speech backend: ${error.message || 'network error'}`)
   }
+  if (!response.ok) {
+    let detail
+    try { detail = (await response.json()).error } catch {}
+    throw new Error(detail || `Speech backend request failed (HTTP ${response.status}).`)
+  }
+  if (!response.headers.get('Content-Type')?.startsWith('audio/')) {
+    throw new Error('Speech backend returned an invalid audio response.')
+  }
+  return response.blob()
 }
 
 function describeCaptureError(kind, error) {
@@ -129,6 +133,9 @@ export default function useJarvisController() {
   const [sending, setSending] = useState(false)
   const [speechEnabled, setSpeechEnabled] = useState(true)
   const [speechStatus, setSpeechStatus] = useState('STANDBY')
+  const [researchStatus, setResearchStatus] = useState('Web research has not been requested.')
+  const [researchSources, setResearchSources] = useState([])
+  const [reminderStatus, setReminderStatus] = useState('No active reminder.')
   const [cameraStatus, setCameraStatus] = useState('Camera is off. Start capture only when you are ready.')
   const [cameraStream, setCameraStream] = useState(null)
   const [visionResult, setVisionResult] = useState('')
@@ -156,6 +163,10 @@ export default function useJarvisController() {
   const orientationHandlerRef = useRef(null)
   const recorderRef = useRef(null)
   const requestControllerRef = useRef(null)
+  const speechControllerRef = useRef(null)
+  const speechAudioRef = useRef(null)
+  const speechUrlRef = useRef(null)
+  const reminderTimerRef = useRef(null)
   const audioStreamRef = useRef(null)
   const audioChunksRef = useRef([])
   const discardAudioRef = useRef(false)
@@ -258,6 +269,13 @@ export default function useJarvisController() {
         stopVoice(true)
         stopLocation()
         stopCompass()
+        requestControllerRef.current?.abort()
+        speechControllerRef.current?.abort()
+        speechAudioRef.current?.pause()
+        if (speechUrlRef.current) URL.revokeObjectURL(speechUrlRef.current)
+        speechUrlRef.current = null
+        speechAudioRef.current = null
+        setSpeechStatus('STANDBY')
       }
     }
     window.addEventListener('pagehide', onVisibilityChange)
@@ -270,7 +288,10 @@ export default function useJarvisController() {
       stopLocation()
       stopCompass()
       requestControllerRef.current?.abort()
-      window.speechSynthesis?.cancel()
+      speechControllerRef.current?.abort()
+      speechAudioRef.current?.pause()
+      if (speechUrlRef.current) URL.revokeObjectURL(speechUrlRef.current)
+      if (reminderTimerRef.current) window.clearTimeout(reminderTimerRef.current)
     }
   }, [stopCamera, stopCompass, stopLocation, stopVoice])
 
@@ -385,9 +406,57 @@ export default function useJarvisController() {
     return () => controller.abort()
   }, [])
 
+  const playSpokenResponse = useCallback(async (text) => {
+    speechControllerRef.current?.abort()
+    speechAudioRef.current?.pause()
+    if (speechUrlRef.current) URL.revokeObjectURL(speechUrlRef.current)
+    const controller = new AbortController()
+    speechControllerRef.current = controller
+    speechAudioRef.current = null
+    speechUrlRef.current = null
+    setSpeechStatus('GENERATING AUDIO')
+    try {
+      const blob = await requestAudio(text, controller.signal)
+      if (controller.signal.aborted) return
+      const url = URL.createObjectURL(blob)
+      const audio = new Audio(url)
+      speechUrlRef.current = url
+      speechAudioRef.current = audio
+      audio.addEventListener('ended', () => {
+        if (speechAudioRef.current !== audio) return
+        speechAudioRef.current = null
+        if (speechUrlRef.current === url) {
+          URL.revokeObjectURL(url)
+          speechUrlRef.current = null
+        }
+        speechControllerRef.current = null
+        setSpeechStatus('STANDBY')
+      }, { once: true })
+      audio.addEventListener('error', () => {
+        if (speechAudioRef.current !== audio) return
+        speechAudioRef.current = null
+        if (speechUrlRef.current === url) {
+          URL.revokeObjectURL(url)
+          speechUrlRef.current = null
+        }
+        speechControllerRef.current = null
+        setSpeechStatus('AUDIO PLAYBACK FAILED')
+        setAnnouncement('Generated speech could not be played by this device.')
+      }, { once: true })
+      await audio.play()
+      if (speechAudioRef.current === audio) setSpeechStatus('SPEAKING')
+    } catch (error) {
+      if (controller.signal.aborted) return
+      speechControllerRef.current = null
+      setSpeechStatus('SPEECH UNAVAILABLE')
+      setAnnouncement(`Spoken response failed: ${error.message}`)
+    }
+  }, [])
+
   const sendMessage = useCallback(async (value) => {
     const content = value.trim()
     if (!content || sending) return
+    setResearchSources([])
     const userMessage = { role: 'user', content }
     const conversation = [...messages, userMessage].slice(-HISTORY_LIMIT)
     setMessages(conversation)
@@ -411,10 +480,7 @@ export default function useJarvisController() {
       }
       setMessages((current) => [...current, { role: 'assistant', content: data.answer }].slice(-HISTORY_LIMIT))
       setAnnouncement('JARVIS response received.')
-      if (speechEnabled) {
-        const speechError = speak(data.answer, setSpeechStatus)
-        if (speechError) setAnnouncement(speechError)
-      }
+      if (speechEnabled) void playSpokenResponse(data.answer)
     } catch (error) {
       setAnnouncement(error.name === 'AbortError'
         ? 'Request cancelled.'
@@ -423,16 +489,105 @@ export default function useJarvisController() {
       if (requestControllerRef.current === controller) requestControllerRef.current = null
       setSending(false)
     }
-  }, [messages, sending, speechEnabled])
+  }, [messages, sending, speechEnabled, playSpokenResponse])
 
   const stopAssistant = useCallback(() => {
     requestControllerRef.current?.abort()
     requestControllerRef.current = null
+    speechControllerRef.current?.abort()
+    speechControllerRef.current = null
+    speechAudioRef.current?.pause()
+    speechAudioRef.current = null
+    if (speechUrlRef.current) URL.revokeObjectURL(speechUrlRef.current)
+    speechUrlRef.current = null
     stopVoice(true)
-    window.speechSynthesis?.cancel()
     setSpeechStatus('STANDBY')
     setAnnouncement('JARVIS audio and active request stopped.')
   }, [stopVoice])
+
+  const testSpeechPlayback = useCallback(() => {
+    void playSpokenResponse('Audio test. JARVIS speech playback is working.')
+  }, [playSpokenResponse])
+
+  const runResearch = useCallback(async (value) => {
+    const query = value.trim()
+    if (!query || sending) return
+    setResearchSources([])
+    const userMessage = { role: 'user', content: `Research: ${query}` }
+    setMessages((current) => [...current, userMessage].slice(-HISTORY_LIMIT))
+    setSending(true)
+    setResearchStatus('Searching current web sources…')
+    const controller = new AbortController()
+    requestControllerRef.current = controller
+    setAnnouncement('JARVIS is researching current web sources…')
+    try {
+      const data = await requestApi('/api/research', {
+        ...jsonRequest({ query }),
+        signal: controller.signal,
+      })
+      if (typeof data.answer !== 'string' || !data.answer.trim()) {
+        throw new Error('Web research returned no answer.')
+      }
+      const sources = Array.isArray(data.sources) ? data.sources : []
+      setResearchSources(sources)
+      setMessages((current) => [...current, { role: 'assistant', content: data.answer.trim() }].slice(-HISTORY_LIMIT))
+      setResearchStatus(`Research complete · ${sources.length} source${sources.length === 1 ? '' : 's'}.`)
+      setAnnouncement('JARVIS web research complete.')
+      if (speechEnabled) void playSpokenResponse(data.answer.trim())
+    } catch (error) {
+      const message = error.name === 'AbortError' ? 'Research cancelled.' : `Web research failed: ${error.message}`
+      setResearchStatus(message)
+      setAnnouncement(message)
+    } finally {
+      if (requestControllerRef.current === controller) requestControllerRef.current = null
+      setSending(false)
+    }
+  }, [sending, speechEnabled, playSpokenResponse])
+
+  const setReminder = useCallback(async (value) => {
+    const input = value.trim()
+    const match = input.match(/^remind me (?:to (.+?) in (\d{1,4}) (minutes?|hours?)|in (\d{1,4}) (minutes?|hours?) to (.+))$/i)
+    if (!match) {
+      setReminderStatus('Use “remind me to [task] in [number] minutes or hours”.')
+      return
+    }
+    const task = (match[1] || match[6]).trim()
+    const amount = Number(match[2] || match[4])
+    const unit = (match[3] || match[5]).toLowerCase()
+    const delay = amount * (unit.startsWith('hour') ? 60 : 1)
+    if (!task || delay < 1 || delay > 1440) {
+      setReminderStatus('Reminder must be 1 minute to 24 hours from now and include a task.')
+      return
+    }
+    if (reminderTimerRef.current) window.clearTimeout(reminderTimerRef.current)
+    const dueAt = new Date(Date.now() + delay * 60_000)
+    setReminderStatus(`Reminder set for ${dueAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} while JARVIS remains open.`)
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      try {
+        const permission = await Notification.requestPermission()
+        if (permission !== 'granted') {
+          setReminderStatus(`Reminder set for ${dueAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Browser notifications are ${permission}; JARVIS must remain open.`)
+        }
+      } catch (error) {
+        setReminderStatus(`Reminder set for ${dueAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}; notification permission failed: ${error.message || 'browser error'}. Keep JARVIS open.`)
+      }
+    } else if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
+      setReminderStatus(`Reminder set for ${dueAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}; browser notifications are unavailable. Keep JARVIS open.`)
+    }
+    reminderTimerRef.current = window.setTimeout(() => {
+      setReminderStatus(`Reminder: ${task}`)
+      setAnnouncement(`Reminder: ${task}`)
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try {
+          new Notification('JARVIS reminder', { body: task })
+        } catch (error) {
+          setReminderStatus(`Reminder: ${task}. Browser notification failed: ${error.message || 'device error'}.`)
+        }
+      }
+      void playSpokenResponse(`A reminder, sir: ${task}.`)
+      reminderTimerRef.current = null
+    }, delay * 60_000)
+  }, [playSpokenResponse])
 
   const startCamera = async () => {
     if (!window.isSecureContext) {
@@ -713,7 +868,7 @@ export default function useJarvisController() {
       ['Camera capture', navigator.mediaDevices?.getUserMedia ? 'API available · hardware permission not yet checked' : 'Unsupported'],
       ['Microphone capture', navigator.mediaDevices?.getUserMedia ? 'API available · hardware permission not yet checked' : 'Unsupported'],
       ['Orientation sensor', window.DeviceOrientationEvent ? 'Available · permission is action-gated' : 'Unsupported'],
-      ['Speech output', 'speechSynthesis' in window ? 'Available' : 'Unsupported'],
+      ['Server-generated speech playback', typeof window.Audio === 'function' ? 'Audio playback API available · select Test generated audio to verify backend and speaker' : 'Audio playback unsupported'],
       ['Voice recording', typeof window.MediaRecorder === 'function' ? 'Available' : 'Unsupported'],
       ['WebMCP', document.modelContext?.registerTool ? 'Available' : 'Unavailable or disabled'],
     ]
@@ -738,6 +893,9 @@ export default function useJarvisController() {
       const data = await requestApi('/api/health')
       setBackendStatus(data.aiConfigured ? 'AI service configured' : 'AI key missing')
       setMapsBackendStatus(data.mapsConfigured ? 'Maps services configured' : 'Maps key missing')
+      rows.push(['Speech backend', data.speechConfigured ? 'Key configured · run audio playback test' : 'OpenAI key missing'])
+      rows.push(['Web research backend', data.researchConfigured ? 'Key configured · model/tool access unverified until search' : 'OpenAI key missing'])
+      setDiagnostics([...rows])
     } catch (error) {
       setBackendStatus(error.message)
       setMapsBackendStatus(error.message)
@@ -760,6 +918,12 @@ export default function useJarvisController() {
     setSpeechEnabled,
     speechStatus,
     stopAssistant,
+    testSpeechPlayback,
+    researchStatus,
+    researchSources,
+    runResearch,
+    reminderStatus,
+    setReminder,
     voiceStatus,
     cameraStream,
     videoRef,
