@@ -30,8 +30,9 @@ The existing GitHub Pages site is static, so provider credentials belong in a Cl
    The Worker uses OpenAI chat completions and transcription (`whisper-1`), plus Google Places and Routes. The default chat/vision model is `gpt-4o-mini`; optionally set `OPENAI_MODEL` as a Worker variable if your account uses a different compatible vision/chat model.
 
 5. Set the Worker `ALLOWED_ORIGINS` variable to the exact website origins that should call it. Keep the existing Pages origin (`https://kamdenkash.github.io`) and add a custom domain only if the app is hosted there.
-6. In **kamdenkash/JARVIS → Settings → Secrets and variables → Actions → Variables**, create `VITE_API_BASE_URL` with the deployed Worker URL, for example `https://jarvis-backend.<account>.workers.dev`. This URL is public configuration, not a secret. The Pages workflow reads it at build time. Re-run the Pages workflow after setting it.
-7. The public Worker accepts requests only from the configured browser origins and validates inputs, but CORS is not authentication. Configure Cloudflare rate limiting and provider quotas before sharing the app broadly.
+6. In **kamdenkash/JARVIS → Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**. The existing branch-based Jekyll deployment cannot bundle this Vite app; the repository's Pages workflow builds the app and publishes `dist`.
+7. In **kamdenkash/JARVIS → Settings → Secrets and variables → Actions → Variables**, create `VITE_API_BASE_URL` with the deployed Worker URL, for example `https://jarvis-backend.<account>.workers.dev`. This URL is public configuration, not a secret. The Pages workflow reads it at build time. Re-run the Pages workflow after setting it.
+8. The public Worker accepts requests only from the configured browser origins and validates inputs, but CORS is not authentication. Configure Cloudflare rate limiting and provider quotas before sharing the app broadly.
 
 Without those provider keys, the UI reports the unavailable backend explicitly; it does not show simulated AI or map results.
 
