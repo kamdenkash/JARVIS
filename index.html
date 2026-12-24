@@ -1,296 +1,82 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>JARVIS HUD</title>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#000000">
+    <title>JARVIS HUD 0.3</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='42' fill='%23002533' stroke='%2300d9ff' stroke-width='6'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/style.css">
+  </head>
+  <body>
+    <main class="hud" aria-label="JARVIS wearable web interface">
+      <header class="topbar">
+        <span class="brand">J.A.R.V.I.S.</span>
+        <span class="online" id="system-status">● WEB APP READY</span>
+      </header>
 
-<style>
-* {
-    box-sizing: border-box;
-}
+      <div class="line" aria-hidden="true"></div>
+      <div class="date" id="date"></div>
 
-body {
-    margin: 0;
-    background: black;
-    color: #65eaff;
-    font-family: Arial, sans-serif;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 100vh;
-}
-
-.hud {
-    width: 100%;
-    max-width: 600px;
-    aspect-ratio: 1;
-    position: relative;
-    padding: 20px;
-    border: 1px solid #1689aa;
-    background: radial-gradient(circle, #002533, #000 65%);
-    overflow: hidden;
-}
-
-header {
-    display: flex;
-    justify-content: space-between;
-    letter-spacing: 4px;
-    font-size: 14px;
-    text-shadow: 0 0 12px cyan;
-}
-
-.online {
-    color: #65ffb0;
-    font-size: 12px;
-}
-
-.line {
-    height: 1px;
-    background: #00d9ff;
-    margin: 15px 0;
-    box-shadow: 0 0 10px cyan;
-}
-
-.date {
-    font-size: 12px;
-    text-align: right;
-}
-
-.core {
-    position: absolute;
-    top: 22%;
-    left: 25%;
-    width: 50%;
-    aspect-ratio: 1;
-    display: grid;
-    place-items: center;
-}
-
-.ring {
-    position: absolute;
-    border: 2px solid #00d9ff;
-    border-radius: 50%;
-    box-shadow: 0 0 15px #007c99;
-}
-
-.ring1 {
-    inset: 0;
-    border-style: dashed;
-    animation: spin 20s linear infinite;
-}
-
-.ring2 {
-    inset: 12%;
-    border-top-color: transparent;
-    animation: spin 8s linear infinite reverse;
-}
-
-.ring3 {
-    inset: 24%;
-    border-style: dotted;
-    animation: spin 12s linear infinite;
-}
-
-.center {
-    text-align: center;
-    z-index: 2;
-}
-
-.center h1 {
-    font-size: clamp(16px, 5vw, 28px);
-    letter-spacing: 3px;
-    text-shadow: 0 0 15px cyan;
-    margin: 0;
-}
-
-.center p {
-    font-size: 9px;
-    letter-spacing: 2px;
-}
-
-.panels {
-    position: absolute;
-    bottom: 14%;
-    left: 6%;
-    right: 6%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-}
-
-.panel {
-    border-left: 2px solid cyan;
-    padding: 8px;
-    background: rgba(0, 200, 255, 0.08);
-}
-
-.label {
-    font-size: 9px;
-    letter-spacing: 2px;
-    opacity: 0.7;
-}
-
-.value {
-    font-size: 16px;
-    margin-top: 5px;
-    text-shadow: 0 0 8px cyan;
-}
-
-.buttons {
-    position: absolute;
-    bottom: 4%;
-    left: 6%;
-    right: 6%;
-    display: flex;
-    gap: 8px;
-}
-
-button {
-    flex: 1;
-    padding: 10px 3px;
-    background: #00202b;
-    border: 1px solid #00aacc;
-    color: #65eaff;
-    cursor: pointer;
-    font-size: 11px;
-}
-
-button:hover {
-    background: #005566;
-    box-shadow: 0 0 12px cyan;
-}
-
-@keyframes spin {
-    to {
-        transform: rotate(360deg);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .ring {
-        animation: none;
-    }
-}
-</style>
-</head>
-
-<body>
-
-<div class="hud">
-
-    <header>
-        <span>J.A.R.V.I.S.</span>
-        <span class="online">● ONLINE</span>
-    </header>
-
-    <div class="line"></div>
-
-    <div class="date" id="date"></div>
-
-    <div class="core">
-        <div class="ring ring1"></div>
-        <div class="ring ring2"></div>
-        <div class="ring ring3"></div>
-
+      <section class="core" aria-label="JARVIS system status">
+        <div class="ring ring1" aria-hidden="true"></div>
+        <div class="ring ring2" aria-hidden="true"></div>
+        <div class="ring ring3" aria-hidden="true"></div>
         <div class="center">
-            <h1 id="title">JARVIS</h1>
-            <p id="subtitle">SYSTEM READY</p>
+          <h1 id="title">JARVIS</h1>
+          <p id="subtitle">SYSTEM READY</p>
         </div>
-    </div>
+      </section>
 
-    <div class="panels">
-
+      <section class="panels" aria-label="Live status">
         <div class="panel">
-            <div class="label">LOCAL TIME</div>
-            <div class="value" id="clock">00:00</div>
+          <div class="label">LOCAL TIME</div>
+          <div class="value" id="clock">--:--:--</div>
         </div>
-
         <div class="panel">
-            <div class="label">INTERFACE</div>
-            <div class="value">ONLINE</div>
+          <div class="label">ACTIVE MODE</div>
+          <div class="value" id="mode">HOME</div>
         </div>
-
         <div class="panel">
-            <div class="label">ACTIVE MODE</div>
-            <div class="value" id="mode">HOME</div>
+          <div class="label">LOCATION</div>
+          <div class="value compact" id="location-status">NOT REQUESTED</div>
         </div>
-
         <div class="panel">
-            <div class="label">VERSION</div>
-            <div class="value">JARVIS 0.2</div>
+          <div class="label">COMPASS</div>
+          <div class="value compact" id="compass-status">NOT REQUESTED</div>
         </div>
+      </section>
 
-    </div>
+      <section class="capabilities" aria-label="Media permission status">
+        <div class="capability">
+          <span class="label">CAMERA ACCESS</span>
+          <span class="capability-value" id="camera-status">CHECK ON REQUEST</span>
+        </div>
+        <div class="capability">
+          <span class="label">MICROPHONE ACCESS</span>
+          <span class="capability-value" id="microphone-status">CHECK ON REQUEST</span>
+        </div>
+      </section>
 
-    <div class="buttons">
-        <button onclick="changeMode('HOME')">HOME</button>
-        <button onclick="changeMode('SCAN')">SCAN</button>
-        <button onclick="changeMode('NAV')">NAV</button>
-        <button onclick="changeMode('INFO')">INFO</button>
-    </div>
+      <p class="feedback" id="feedback" role="status" aria-live="polite">
+        Arrow keys navigate; Enter selects. Device access starts only when requested.
+      </p>
 
-</div>
-
-<script>
-
-function updateClock() {
-    const now = new Date();
-
-    document.getElementById("clock").textContent =
-        now.toLocaleTimeString();
-
-    document.getElementById("date").textContent =
-        now.toLocaleDateString();
-}
-
-setInterval(updateClock, 1000);
-updateClock();
-
-function speak(message) {
-    if ("speechSynthesis" in window) {
-        const voice = new SpeechSynthesisUtterance(message);
-        voice.rate = 0.9;
-        voice.pitch = 0.8;
-        voice.lang = "en-GB";
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(voice);
-    }
-}
-
-function changeMode(mode) {
-
-    document.getElementById("mode").textContent = mode;
-
-    const title = document.getElementById("title");
-    const subtitle = document.getElementById("subtitle");
-
-    if (mode === "HOME") {
-        title.textContent = "JARVIS";
-        subtitle.textContent = "SYSTEM READY";
-        speak("Welcome back, sir. Interface online.");
-    }
-
-    if (mode === "SCAN") {
-        title.textContent = "VISION";
-        subtitle.textContent = "CAMERA NOT CONNECTED";
-        speak("Vision mode selected. Camera not connected.");
-    }
-
-    if (mode === "NAV") {
-        title.textContent = "NAVIGATION";
-        subtitle.textContent = "GPS NOT CONNECTED";
-        speak("Navigation mode selected. GPS not connected.");
-    }
-
-    if (mode === "INFO") {
-        title.textContent = "SYSTEM";
-        subtitle.textContent = "INTERFACE OPERATIONAL";
-        speak("Jarvis version zero point two. Interface operational.");
-    }
-}
-
-</script>
-
-</body>
+      <nav class="controls" aria-label="Neural Band controls">
+        <div class="control-row" role="group" aria-label="JARVIS modes">
+          <button id="home-button" type="button" data-row="0" data-col="0" aria-pressed="true">HOME</button>
+          <button type="button" data-mode="SCAN" data-row="0" data-col="1" aria-pressed="false">SCAN</button>
+          <button type="button" data-mode="NAV" data-row="0" data-col="2" aria-pressed="false">NAV</button>
+          <button type="button" data-mode="INFO" data-row="0" data-col="3" aria-pressed="false">INFO</button>
+        </div>
+        <div class="control-row" role="group" aria-label="Device capabilities">
+          <button id="locate-button" type="button" data-action="locate" data-row="1" data-col="0">LOCATE</button>
+          <button id="compass-button" type="button" data-action="compass" data-row="1" data-col="1">COMPASS</button>
+          <button id="camera-button" type="button" data-action="camera" data-row="1" data-col="2">CAMERA</button>
+          <button id="microphone-button" type="button" data-action="microphone" data-row="1" data-col="3">MIC</button>
+        </div>
+      </nav>
+    </main>
+    <script type="module" src="./src/main.js"></script>
+  </body>
 </html>
